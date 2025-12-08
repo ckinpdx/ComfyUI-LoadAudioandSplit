@@ -5,28 +5,29 @@ class LoadAudioandSplit:
     """
     Splits audio into chunks where each chunk's duration is calculated from
     connected frame counts and FPS. Duration = frames / fps
-    Auto-detects how many frames_N inputs are connected. Shamlessly stolen and stripped from VRGameDevGirl
+    Auto-detects how many frames_N inputs are connected.
     """
-    RETURN_TYPES = ("INT", "FLOAT") + tuple(["AUDIO"] * 50)
-    RETURN_NAMES = ("scene_count", "total_duration") + tuple([f"audio_{i}" for i in range(1, 51)])
+    RETURN_TYPES = ("INT", "FLOAT") + tuple(["AUDIO"] * 8)
+    RETURN_NAMES = ("scene_count", "final_timestamp") + tuple([f"audio_{i}" for i in range(1, 9)])
     FUNCTION = "split_audio"
     CATEGORY = "wankeyframebuilder"
 
     @classmethod
     def INPUT_TYPES(cls):
         optional_inputs = {}
-        for i in range(1, 51):
+        for i in range(1, 9):
             optional_inputs[f"frames_{i}"] = ("INT", {"default": None, "min": 1, "forceInput": True})
         
         return {
             "required": {
                 "audio": ("AUDIO",),
                 "fps": ("FLOAT", {"default": 25.0, "min": 0.001, "max": 120.0}),
+                "overlap_frames": ("INT", {"default": 0, "min": 0, "max": 500}),
             },
             "optional": optional_inputs
         }
 
-    def split_audio(self, audio, fps, **kwargs):
+    def split_audio(self, audio, fps, overlap_frames=0, **kwargs):
         make_stereo = True
 
         waveform = audio["waveform"]
@@ -40,7 +41,7 @@ class LoadAudioandSplit:
 
         # auto-detect connected frame inputs (contiguous from frames_1)
         frame_counts = []
-        for i in range(1, 51):
+        for i in range(1, 9):
             frame_key = f"frames_{i}"
             val = kwargs.get(frame_key, None)
             if val is None:
@@ -56,13 +57,16 @@ class LoadAudioandSplit:
 
         # calculate durations from frame counts and fps
         durations = [float(fc) / float(fps) for fc in frame_counts]
+        overlap_seconds = float(overlap_frames) / float(fps)
 
-        # compute start times
+        # compute start times with overlap
         starts = []
         current_time = 0.0
-        for d in durations:
+        for idx, d in enumerate(durations):
             starts.append(current_time)
-            current_time += d
+            # next chunk starts at (duration - overlap) after this one
+            if idx < len(durations) - 1:
+                current_time += d - overlap_seconds
 
         segments = []
 
@@ -84,10 +88,13 @@ class LoadAudioandSplit:
             segments.append({"waveform": seg, "sample_rate": src_sample_rate})
 
         # pad with None for unused outputs
-        while len(segments) < 50:
+        while len(segments) < 8:
             segments.append(None)
 
-        return (scene_count, float(audio_total_duration), *tuple(segments))
+        # calculate end timestamp of last chunk
+        last_chunk_end = starts[-1] + durations[-1]
+
+        return (scene_count, float(last_chunk_end), *tuple(segments))
 
 
 NODE_CLASS_MAPPINGS = {
