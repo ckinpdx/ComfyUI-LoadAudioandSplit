@@ -1,50 +1,41 @@
+[README.md](https://github.com/user-attachments/files/24040568/README.md)
 # ComfyUI-LoadAudioandSplit
 
-A ComfyUI custom node for splitting audio based on frame counts — useful for syncing audio chunks to video generation workflows.
+Splits audio into frame-synced chunks for video generation workflows. Supports overlapping segments for seamless transitions.
 
-Splits an audio input into multiple segments where each segment's duration is calculated from connected frame counts and FPS.
-
-**Duration = frames / fps**
-
-### Features
-
-- Auto-detects connected frame inputs (no manual scene count needed)
-- Outputs up to 50 audio segments
-- Handles missing audio gracefully with silence fallback
-- Stereo output (mono inputs are converted automatically)
-
-### Inputs
+## Inputs
 
 | Input | Type | Description |
 |-------|------|-------------|
-| audio | AUDIO | Source audio to split |
-| fps | FLOAT | Frames per second (default: 25) |
-| frames_1 - frames_50 | INT | Frame count for each segment (connect as needed) |
+| audio | AUDIO | Source audio |
+| fps | FLOAT | Frames per second (default 25) |
+| overlap_frames | INT | Frames to overlap between chunks (default 0) |
+| frames_1 - frames_8 | INT | Frame count per segment (connect as needed) |
 
-### Outputs
+## Outputs
 
 | Output | Type | Description |
 |--------|------|-------------|
 | scene_count | INT | Number of detected segments |
-| total_duration | FLOAT | Total audio duration in seconds |
-| audio_1 - audio_50 | AUDIO | Split audio segments |
+| final_timestamp | FLOAT | End time of last chunk in seconds |
+| audio_1 - audio_8 | AUDIO | Split audio segments |
+
+## How It Works
+
+**Duration = frames / fps**
+
+Each chunk's start time is offset by `duration - overlap` from the previous chunk:
+
+- 97 frames, 10 overlap, 25fps
+- audio_1: 0.0s - 3.88s
+- audio_2: 3.48s - 7.36s
+- audio_3: 6.96s - 10.84s
 
 ## Installation
 
-Clone into your `ComfyUI/custom_nodes/` folder:
-
 ```
 cd ComfyUI/custom_nodes
-git clone https://github.com/ckinpdx/ComfyUI-LoadAudioandSplit
+git clone https://github.com/yourusername/ComfyUI-LoadAudioandSplit
 ```
 
 Restart ComfyUI.
-
-## Usage
-
-1. Connect your audio source
-2. Set your FPS (default 25)
-3. Connect frame counts to `frames_1`, `frames_2`, etc.
-4. Node auto-detects connections and outputs matching audio chunks
-
-**Duration = frames / fps**
